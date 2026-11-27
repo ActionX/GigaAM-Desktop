@@ -113,6 +113,7 @@ pub fn upload_snapshot_progress(folder: &str, key: &str, name: &str, path: &std:
     upload_snapshot_api_progress(&client,&token,folder,key,name,path,"https://www.googleapis.com",std::sync::Arc::new(progress))
 }
 
+#[cfg(test)]
 fn upload_snapshot_api(client:&reqwest::blocking::Client,token:&str,folder:&str,key:&str,name:&str,path:&std::path::Path,base:&str)->Result<String,String>{
     upload_snapshot_api_progress(client,token,folder,key,name,path,base,std::sync::Arc::new(|_,_,_|{}))
 }
@@ -162,6 +163,7 @@ fn upload_snapshot_api_progress(client:&reqwest::blocking::Client,token:&str,fol
     Ok(id)
 }
 
+#[cfg(test)]
 fn put_upload_body(client:&reqwest::blocking::Client,location:url::Url,token:&str,path:&std::path::Path,size:u64)->Result<reqwest::blocking::Response,String>{
     put_upload_body_progress(client,location,token,path,size,std::sync::Arc::new(|_,_,_|{}))
 }

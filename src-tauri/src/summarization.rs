@@ -80,6 +80,7 @@ pub fn list_api_models(endpoint:&str,key_override:&str)->Result<Vec<String>,Stri
     let rows=value["data"].as_array().ok_or("Некорректный список моделей")?;
     let mut models=rows.iter().filter_map(|row|row["id"].as_str()).filter(|id|!id.is_empty()).map(str::to_owned).collect::<Vec<_>>();models.sort();models.dedup();Ok(models)
 }
+#[cfg(test)]
 fn openai_request(text:&str,url:url::Url,model:&str,key:&str)->Result<String,String>{
     openai_request_with_prompt(text,url,model,key,DEFAULT_PROMPT)
 }

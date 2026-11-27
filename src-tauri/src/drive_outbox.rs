@@ -124,11 +124,6 @@ pub fn start_worker(root: std::path::PathBuf, app:tauri::AppHandle) {
     });
 }
 
-fn upload_recording(root:&std::path::Path,snapshot:&SnapshotPayload)->Result<(),String>{
-    let folder=crate::google_drive::ensure_folder()?;
-    upload_recording_with(root,snapshot,&folder,|key,name,path|crate::google_drive::upload_snapshot(&folder,key,name,path))
-}
-
 fn upload_recording_with(root:&std::path::Path,snapshot:&SnapshotPayload,_folder:&str,mut upload:impl FnMut(&str,&str,&std::path::Path)->Result<String,String>)->Result<(),String>{
     let mut manifest=snapshot.manifest.clone();
     let audio=manifest["audio"].as_array_mut().ok_or("Invalid queued manifest")?;

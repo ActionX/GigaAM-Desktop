@@ -742,6 +742,7 @@ fn stream_decode_to_raw(input: &Path, output: &Path) -> Result<()> {
     Ok(())
 }
 
+#[cfg(test)]
 pub(crate) fn mix_mono_48k(inputs: &[(PathBuf, f64)]) -> Result<Vec<f32>> {
     let mut mixed: Vec<f32> = Vec::new();
     for (input, offset_seconds) in inputs {
@@ -1154,6 +1155,7 @@ impl LiveScanner {
     /// Production ASR uses `discard_before`, which requires VAD-frame alignment;
     /// this method intentionally keeps only a bounded audio tail and resets the
     /// probability cursor because no unprocessed VAD frames exist in that mode.
+    #[cfg(test)]
     pub(crate) fn compact_audio_tail(&mut self, keep_16k: usize) {
         if self.samples_16k.len() <= keep_16k {
             return;

@@ -30,6 +30,7 @@ pub(crate) const SOURCE_BLOCK_FRAMES: usize = 16_384;
 /// Consume a synthetic stream without ASR and report RSS plateau evidence.
 /// This intentionally measures the decoder/resampler/scanner orchestration,
 /// not model memory, so 180-minute acceptance does not burn inference time.
+#[cfg(test)]
 pub(crate) fn rss_plateau_smoke(minutes: &[u64]) -> Result<Vec<(u64, u64, u64)>> {
     let mut system = sysinfo::System::new();
     let mut rows = Vec::new();
@@ -56,6 +57,7 @@ pub(crate) fn rss_plateau_smoke(minutes: &[u64]) -> Result<Vec<(u64, u64, u64)>>
     Ok(rows)
 }
 
+#[cfg(test)]
 fn process_rss(system: &mut sysinfo::System) -> Result<u64> {
     let pid = sysinfo::get_current_pid().map_err(|error| anyhow::anyhow!(error))?;
     system.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[pid]), true);

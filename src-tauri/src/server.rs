@@ -230,8 +230,6 @@ struct LiveEnvelope {
     seq: u64,
     idempotency_key: String,
     checksum: String,
-    #[serde(default)]
-    duration_samples: u32,
 }
 
 async fn handle_live_socket(mut socket: WebSocket, state: ServerState, session_id: String) {

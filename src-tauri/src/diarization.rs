@@ -74,6 +74,7 @@ impl SpeakerEncoder {
 
 /// Analyze bounded windows of a completed recording. Short fragments remain
 /// unlabelled rather than being assigned invented speaker identities.
+#[cfg(test)]
 pub fn analyze_file(path: &Path, model: &Path, segments: &[TranscriptSegment]) -> Result<Vec<Option<String>>> {
     analyze_file_with_count(path, model, segments, None)
 }
@@ -146,6 +147,7 @@ fn dominant_speakers(count: usize, positions: &[usize], labels: &[usize]) -> Vec
 
 /// Agglomerative cosine clustering with a minimum evidence threshold.
 /// A short-lived speaker can form a cluster if represented by multiple windows.
+#[cfg(test)]
 pub fn cluster_speakers(vectors: &[Vec<f32>]) -> Result<Vec<usize>, &'static str> {
     cluster_speakers_with_count(vectors, None)
 }
@@ -235,6 +237,7 @@ fn add_embedding(encoder: &mut SpeakerEncoder, rate: usize, index: usize, audio:
     Ok(())
 }
 
+#[cfg(test)]
 #[derive(Clone, Debug)]
 pub struct SpeakerTurn {
     pub start: f64,
@@ -244,6 +247,7 @@ pub struct SpeakerTurn {
 
 /// Two-speaker clustering for normalized or unnormalized embeddings.
 /// No labels are returned for degenerate or inconsistent input.
+#[cfg(test)]
 pub fn cluster_two(vectors: &[Vec<f32>]) -> Result<Vec<usize>, &'static str> {
     if vectors.len() < 2 || vectors[0].is_empty() { return Err("not enough speaker embeddings"); }
     let width = vectors[0].len();
@@ -294,6 +298,7 @@ pub fn cluster_two(vectors: &[Vec<f32>]) -> Result<Vec<usize>, &'static str> {
 }
 
 /// Assign a label only when one speaker has unambiguous majority overlap.
+#[cfg(test)]
 pub fn match_speakers(segments: &[TranscriptSegment], turns: &[SpeakerTurn]) -> Vec<Option<String>> {
     segments.iter().map(|segment| {
         let mut totals = std::collections::BTreeMap::<usize, f64>::new();
