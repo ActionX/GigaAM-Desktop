@@ -33,7 +33,7 @@ flowchart LR
     LASR --> SEG[(transcript_segments live)]
 ```
 
-Windows использует WASAPI, включая render loopback; macOS — ScreenCaptureKit. Инференс идёт тиками по одной секунде. Пересканируется только неподтверждённый хвост («тихий курсор»): уже отданное аудио и VAD-подтверждённая тишина повторно не обрабатываются. Отработанное удаляется из памяти через `discard_before`, поэтому окно остаётся ограниченным.
+Windows использует WASAPI, включая render loopback. Инференс идёт тиками по одной секунде. Пересканируется только неподтверждённый хвост («тихий курсор»): уже отданное аудио и VAD-подтверждённая тишина повторно не обрабатываются. Отработанное удаляется из памяти через `discard_before`, поэтому окно остаётся ограниченным.
 
 Dual-сессии хранят потрековые архивы и `tracks.json` со стартовыми оффсетами. Для проигрывания `mixed_session_audio` создаёт микс по запросу. При повторном распознавании каждый архивный трек обрабатывается отдельно, а сегменты сливаются по времени с сохранением меток **Я / Система** (или **Me / System** в английском UI).
 
@@ -73,7 +73,6 @@ stateDiagram-v2
 SQLite-файл расположен в каталоге данных приложения под именем `gigaam.sqlite3`:
 
 - Windows: `%APPDATA%\ru.gigaam.desktop\gigaam.sqlite3`
-- macOS: `~/Library/Application Support/ru.gigaam.desktop/gigaam.sqlite3`
 
 `transcriptions` хранит метаданные, статус, прогресс чанков и пути к аудио. `transcript_segments` хранит индекс, тайминги, текст, трек и спикера. Нормальный путь статусов: `queued → preparing → transcribing → completed`; также есть `cancelled`, `failed` и `interrupted`. Сегменты каскадно удаляются вместе с записью истории.
 
@@ -88,7 +87,7 @@ SQLite-файл расположен в каталоге данных прило
 - UI: Svelte 5 runes, SvelteKit, Vite и `adapter-static`; без веб-сервера и Electron.
 - Десктоп: Tauri 2, системный WebView, single instance, asset protocol и плагины dialog/fs/opener.
 - Ядро: стандартные Rust-потоки и `mpsc`; без async-runtime на горячих путях.
-- Аудио: вендорный WASAPI на Windows, ScreenCaptureKit на macOS, Symphonia, Rubato, `hound`, `flac-codec` и MP3-кодировщик `shine-rs`.
+- Аудио: вендорный WASAPI на Windows, Symphonia, Rubato, `hound`, `flac-codec` и MP3-кодировщик `shine-rs`.
 - Инференс: ONNX Runtime через `ort`, без Python.
 - Хранилище: встроенный SQLite через `rusqlite`.
 - I18n: переключатель RU/EN без внешнего фреймворка.
@@ -112,4 +111,4 @@ SQLite-файл расположен в каталоге данных прило
 - один активный job делает потребление памяти и конкуренцию за CPU предсказуемыми
 - live-инференс ограничивает число потоков модели
 - поколение моделей принимается только после проверки всех артефактов и ready marker
-- целевые системы — Windows x64 и Apple Silicon macOS; fallback-модуль захвата на других ОС возвращает ошибку неподдерживаемой платформы
+- целевая система — Windows x64; fallback-модуль захвата на других ОС возвращает ошибку неподдерживаемой платформы

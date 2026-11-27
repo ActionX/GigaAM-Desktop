@@ -2,15 +2,14 @@
 
 ## Supported development targets
 
-The source tree has capture backends for Windows and macOS. Release and routine CI targets are:
+The source tree has a capture backend for Windows. Release and routine CI targets are:
 
 | Target | Support and packaging |
 | --- | --- |
 | Windows x64 | GitHub-hosted Windows 2025 CI, NSIS installer, and portable release executable |
-| macOS 15+ Apple Silicon | `aarch64-apple-darwin`, DMG/app; CI and releases use GitHub-hosted `macos-26` Apple Silicon runners |
-| Linux / Windows arm64 / Intel macOS | Not supported or published by this repository |
+| Linux / Windows arm64 / macOS | Not supported or published by this repository |
 
-The generic non-Windows/non-macOS capture module intentionally returns an unsupported-platform error; icon assets for other Tauri targets do not imply application support.
+The generic non-Windows capture module intentionally returns an unsupported-platform error; icon assets for other Tauri targets do not imply application support.
 
 ## Prerequisites
 
@@ -19,7 +18,7 @@ The generic non-Windows/non-macOS capture module intentionally returns an unsupp
 - Rust 1.99.0 with the target from `rust-toolchain.toml`
 - [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/)
 
-Windows additionally needs Visual Studio Build Tools with the Desktop development with C++ workload and WebView2. macOS needs macOS 15+, Apple Silicon, and the Xcode/Metal SDK required by `screencapturekit` and its dependency tree; release CI currently uses Xcode 26+.
+Windows additionally needs Visual Studio Build Tools with the Desktop development with C++ workload and WebView2.
 
 ## Development run
 
@@ -65,24 +64,13 @@ npm run tauri build -- --bundles nsis -- --locked
 
 The NSIS installer is written below `src-tauri/target/release/bundle/nsis/`; the release executable is `src-tauri/target/release/gigaam-desktop.exe`.
 
-macOS:
-
-```bash
-npm run tauri build -- --bundles dmg,app -- --target aarch64-apple-darwin -- --locked
-```
-
-Local macOS output is not automatically Developer ID signed or notarized. Those operations depend on repository secrets and run only in `.github/workflows/release.yml`.
-
 ## CI and releases
 
-`.github/workflows/build.yml` runs on every push and pull request using GitHub-hosted Windows and Apple Silicon macOS runners. Both jobs run frontend diagnostics, UI tests, and production frontend builds. Windows runs the Rust tests/check and builds NSIS; macOS compiles all Rust targets and builds an unsigned `.app` with Xcode 26. The macOS test harness is compiled but not executed because the current ScreenCaptureKit-linked test binary cannot locate `libswift_Concurrency` on launch.
+`.github/workflows/build.yml` runs on every push and pull request using GitHub-hosted Windows runners, running frontend diagnostics, UI tests, production frontend builds, Rust tests/checks, and building the NSIS bundle.
 
 `.github/workflows/release.yml` runs only for `v*` tags:
 
 - Windows: repeats key checks and publishes NSIS plus the portable executable.
-- macOS: runs on GitHub-hosted `macos-26`, imports signing credentials from repository secrets through `tauri-action`, and publishes signed/notarized DMG/app assets.
-
-The two publish jobs update the same GitHub Release independently. A release can therefore appear after the first job finishes while the second platform's assets are still pending. Always verify the asset list and both job results before announcing a release.
 
 Current Windows artifacts are unsigned, as stated in the workflow's release body. Do not describe them as signed until an actual signing step is present and an Authenticode check succeeds.
 
@@ -90,7 +78,5 @@ Current Windows artifacts are unsigned, as stated in the workflow's release body
 
 - **Model banner remains visible:** retry the download on a stable connection. A partial staging generation is not treated as installed. Details are in [MODEL.md](MODEL.md).
 - **Windows capture is silent:** check the selected/default capture device and whether the render device is active. Diagnostics are in `%APPDATA%\ru.gigaam.desktop\gigaam-debug.log`.
-- **macOS system audio or microphone is unavailable:** grant the requested Screen Recording/System Audio and Microphone permissions, then restart the app.
 - **A job is marked Interrupted:** this is expected recovery after the process exits during work; use retry from history.
-- **macOS build fails in the ScreenCaptureKit/Metal dependency tree:** verify the expected Xcode 26+ toolchain and the `aarch64-apple-darwin` target.
 - **A media container opens but audio decoding fails:** support depends on the audio codecs enabled through Symphonia; a listed container does not imply every codec variant inside it is decodable.

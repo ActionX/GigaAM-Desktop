@@ -95,13 +95,21 @@ fn openai_request_with_prompt(text:&str,url:url::Url,model:&str,key:&str,prompt:
 
 #[cfg(test)]
 mod ollama_smoke {
+    fn finish_http_socket(mut stream: std::net::TcpStream) {
+        use std::io::Write;
+        let _ = stream.flush();
+        let _ = stream.shutdown(std::net::Shutdown::Write);
+        let _ = stream.set_read_timeout(Some(std::time::Duration::from_millis(500)));
+        let mut eof = [0u8; 64];
+        while matches!(std::io::Read::read(&mut stream, &mut eof), Ok(n) if n > 0) {}
+    }
     #[test]fn api_rejects_remote_http_and_embedded_credentials(){
         for endpoint in ["http://example.com/v1","https://user:secret@example.com/v1","https://example.com/v1?key=secret"]{assert!(super::api_url(endpoint).is_err());}
         assert!(super::api_url("http://127.0.0.1:1234/v1").is_ok());assert!(super::api_url("https://example.com/v1").is_ok());
     }
     #[test]fn openai_contract_sends_model_and_parses_chat_response(){
         use std::io::{Read,Write};let listener=std::net::TcpListener::bind("127.0.0.1:0").unwrap();let address=listener.local_addr().unwrap();
-        let server=std::thread::spawn(move||{let(mut stream,_)=listener.accept().unwrap();stream.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();let mut bytes=Vec::new();let mut byte=[0u8;1];while !bytes.ends_with(b"\r\n\r\n"){stream.read_exact(&mut byte).unwrap();bytes.push(byte[0]);}let headers=String::from_utf8(bytes).unwrap().to_lowercase();assert!(headers.starts_with("post /v1/chat/completions"));assert!(headers.contains("authorization: bearer fake-key"));let size:usize=headers.lines().find_map(|line|line.strip_prefix("content-length: ")).unwrap().trim().parse().unwrap();let mut body=vec![0;size];stream.read_exact(&mut body).unwrap();let value:serde_json::Value=serde_json::from_slice(&body).unwrap();assert_eq!(value["model"],"test-model");assert_eq!(value["messages"][1]["content"],"test transcript");let body=r#"{"choices":[{"message":{"content":"Test summary"}}]}"#;write!(stream,"HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len()).unwrap();});
+        let server=std::thread::spawn(move||{let(mut stream,_)=listener.accept().unwrap();stream.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();let mut bytes=Vec::new();let mut byte=[0u8;1];while !bytes.ends_with(b"\r\n\r\n"){stream.read_exact(&mut byte).unwrap();bytes.push(byte[0]);}let headers=String::from_utf8(bytes).unwrap().to_lowercase();assert!(headers.starts_with("post /v1/chat/completions"));assert!(headers.contains("authorization: bearer fake-key"));let size:usize=headers.lines().find_map(|line|line.strip_prefix("content-length: ")).unwrap().trim().parse().unwrap();let mut body=vec![0;size];stream.read_exact(&mut body).unwrap();let value:serde_json::Value=serde_json::from_slice(&body).unwrap();assert_eq!(value["model"],"test-model");assert_eq!(value["messages"][1]["content"],"test transcript");let body=r#"{"choices":[{"message":{"content":"Test summary"}}]}"#;write!(stream,"HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len()).unwrap();finish_http_socket(stream);});
         let url=url::Url::parse(&format!("http://{address}/v1/chat/completions")).unwrap();assert_eq!(super::openai_request("test transcript",url,"test-model","fake-key").unwrap(),"Test summary");server.join().unwrap();
     }
     #[test]
@@ -127,6 +135,7 @@ mod ollama_smoke {
             assert!(String::from_utf8_lossy(&bytes).contains("custom instruction"));
             let body = r#"{"choices":[{"message":{"content":"ok"}}]}"#;
             write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body).unwrap();
+            finish_http_socket(stream);
         });
         let url = url::Url::parse(&format!("http://{address}/v1/chat/completions")).unwrap();
         assert_eq!(super::openai_request_with_prompt("transcript", url, "model", "", "custom instruction").unwrap(), "ok");

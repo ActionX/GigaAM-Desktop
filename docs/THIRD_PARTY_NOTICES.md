@@ -27,13 +27,12 @@ The complete resolved Rust dependency graph is recorded in `src-tauri/Cargo.lock
 | [Symphonia](https://github.com/pdeljanov/Symphonia) | Media demuxing and audio decoding | MPL-2.0 |
 | [`shine-rs`](https://github.com/wshon/shine-rs) | MP3 encoding for optional live archives | LGPL-2.0 as declared by the resolved crate; upstream ships the GNU Library General Public License v2 text |
 | [`wasapi`](https://github.com/HEnquist/wasapi-rs) | Windows microphone and loopback capture; a patched copy is vendored under `vendor/wasapi` | MIT; copyright and license text are retained in [`vendor/wasapi/LICENSE.txt`](../vendor/wasapi/LICENSE.txt) |
-| [`screencapturekit`](https://github.com/doom-fish/screencapturekit-rs) | macOS microphone/system-audio capture | MIT OR Apache-2.0 |
 | [`rusqlite`](https://github.com/rusqlite/rusqlite) | SQLite persistence; SQLite is bundled by the selected crate feature | MIT for `rusqlite`; SQLite itself is public domain per upstream |
 | [`rubato`](https://github.com/HEnquist/rubato) | Audio resampling | MIT |
 | [`flac-codec`](https://github.com/tuffy/flac-codec) | FLAC archive encoding | MIT OR Apache-2.0 |
 | [`hound`](https://github.com/ruuda/hound), [`ndarray`](https://github.com/rust-ndarray/ndarray), [`rustfft`](https://github.com/ejmahler/RustFFT), [`reqwest`](https://github.com/seanmonstar/reqwest) | WAV I/O, tensors, FFT, and HTTPS model download | See each resolved package's license metadata and upstream license |
 
-Operating-system APIs and redistributables (WebView2, Windows audio APIs, Apple ScreenCaptureKit, system WebView) remain governed by their platform terms.
+Operating-system APIs and redistributables (WebView2, Windows audio APIs, system WebView) remain governed by their platform terms.
 
 ## Distribution review notes
 

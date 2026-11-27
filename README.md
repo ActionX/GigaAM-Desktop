@@ -4,9 +4,9 @@
 
 Desktop application for **local Russian speech transcription**: import audio or video, or record a microphone and system audio live. Recognition runs on-device with GigaAM v3, Silero VAD, and ONNX Runtime; after the one-time model download, transcription works without an internet connection.
 
-**Project status:** actively developed, pre-1.0 · **Platforms:** Windows x64; macOS 15+ on Apple Silicon when a macOS asset is present in the release · **[Download the latest release](https://github.com/kwexz/GigaAM-Desktop/releases/latest)**
+**Project status:** actively developed, pre-1.0 · **Platforms:** Windows x64 · **[Download the latest release](https://github.com/kwexz/GigaAM-Desktop/releases/latest)**
 
-Release assets include a Windows x64 installer and portable executable. A signed and notarized macOS arm64 package is available only when it is listed in that release; release jobs for the two platforms complete independently. Windows builds are intentionally unsigned and may trigger SmartScreen. Linux is not supported.
+Release assets include a Windows x64 installer and portable executable. Windows builds are intentionally unsigned and may trigger SmartScreen. macOS and Linux are not supported.
 
 ![GigaAM Desktop showing history, a mixed recording player, and an editable per-track transcript](docs/screenshot.jpg)
 
@@ -45,10 +45,9 @@ The screenshot above is the repository's real application visual. The steps abov
 3. Click **Download** in the model banner. The app downloads pinned artifacts, verifies their byte size and SHA-256, and installs them atomically.
 4. After the model banner disappears, disconnecting from the network does not affect file or live transcription.
 
-Model locations:
+Model location:
 
 - Windows: `%APPDATA%\ru.gigaam.desktop\models`
-- macOS: `~/Library/Application Support/ru.gigaam.desktop/models`
 
 The recognition settings tab also displays the model directory. Summary backend settings are separate; API credentials are stored in the operating-system credential store, not in the project or browser storage.
 
@@ -62,7 +61,6 @@ Prerequisites:
 - Rust **1.99.0** (pinned by `rust-toolchain.toml`)
 - [Tauri 2 system prerequisites](https://v2.tauri.app/start/prerequisites/)
 - Windows: Visual Studio Build Tools with the C++ workload and WebView2
-- macOS: macOS 15+, Apple Silicon, and Xcode 26+ for the current ScreenCaptureKit dependency
 
 ```powershell
 npm ci
@@ -75,11 +73,7 @@ The first transcription or recording still needs the model download described ab
 npm run tauri build -- --bundles nsis -- --locked   # Windows: NSIS + release executable
 ```
 
-```bash
-npm run tauri build -- --bundles dmg,app -- --locked # macOS: DMG + app
-```
-
-Local macOS packages are not equivalent to the signed and notarized artifacts produced by the release workflow. More setup and troubleshooting details are in [Development and verification](docs/DEVELOPMENT.md).
+More setup and troubleshooting details are in [Development and verification](docs/DEVELOPMENT.md).
 
 `npm test` runs the focused UI interaction suite; Rust tests cover the queue, SQLite recovery, export, audio processing, model verification, and streaming pipeline.
 
@@ -97,7 +91,7 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml --features inference-sp
 cargo check --locked --manifest-path src-tauri/Cargo.toml --bin gigaam-desktop
 ```
 
-GitHub Actions builds the Windows NSIS bundle and an unsigned macOS app on GitHub-hosted runners for every push and pull request. Tagged `v*` commits publish Windows packages and use a GitHub-hosted Apple Silicon runner plus repository Apple credentials for signed/notarized macOS packages.
+GitHub Actions builds the Windows NSIS bundle on a GitHub-hosted Windows runner for every push and pull request. Tagged `v*` commits publish Windows packages.
 
 ## Engineering notes
 

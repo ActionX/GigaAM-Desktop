@@ -6,8 +6,8 @@
 //! producer so callers only ever hold one block (plus the streaming resampler
 //! state) at a time.
 //!
-//! It is deliberately platform independent: Windows WASAPI and macOS
-//! ScreenCaptureKit adapters stay in `live::platform`.
+//! It is deliberately platform independent: Windows WASAPI adapters stay
+//! in `live::platform`.
 
 use std::{convert::TryInto, fs, path::Path};
 

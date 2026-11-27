@@ -33,7 +33,7 @@ flowchart LR
     LASR --> SEG[(transcript_segments live)]
 ```
 
-Windows capture uses WASAPI (including render loopback); macOS capture uses ScreenCaptureKit. Inference runs in one-second ticks. Only the unsettled tail is rescanned (the “quiet cursor”): emitted audio and VAD-confirmed silence are never processed twice. Settled audio is evicted from memory with `discard_before`, keeping the scan window bounded.
+Windows capture uses WASAPI (including render loopback). Inference runs in one-second ticks. Only the unsettled tail is rescanned (the “quiet cursor”): emitted audio and VAD-confirmed silence are never processed twice. Settled audio is evicted from memory with `discard_before`, keeping the scan window bounded.
 
 Dual sessions keep per-track archives plus `tracks.json` with track start offsets. Playback uses a mixed file generated on demand by `mixed_session_audio`. Retrying a dual session transcribes each archived track separately and merges segments by time while preserving the microphone/system labels shown as **Me / System** (or **Я / Система** in Russian).
 
@@ -73,7 +73,6 @@ Parameters from `src-tauri/src/pipeline.rs`:
 The SQLite file is in the OS application-data directory as `gigaam.sqlite3`:
 
 - Windows: `%APPDATA%\ru.gigaam.desktop\gigaam.sqlite3`
-- macOS: `~/Library/Application Support/ru.gigaam.desktop/gigaam.sqlite3`
 
 `transcriptions` stores metadata, state, chunk progress, and audio paths. `transcript_segments` stores index, timings, text, track, and speaker. The normal state path is `queued → preparing → transcribing → completed`; terminal/recovery states also include `cancelled`, `failed`, and `interrupted`. Segments are deleted through their history record's cascade.
 
@@ -88,7 +87,7 @@ The SQLite file is in the OS application-data directory as `gigaam.sqlite3`:
 - UI: Svelte 5 runes, SvelteKit, Vite, and `adapter-static`; there is no web server or Electron runtime.
 - Desktop shell: Tauri 2 with the system WebView, single-instance handling, asset protocol, and dialog/fs/opener plugins.
 - Core: Rust standard threads and `mpsc`; no async runtime is used in hot paths.
-- Audio: vendored WASAPI on Windows, ScreenCaptureKit on macOS, Symphonia decoding, Rubato resampling, `hound` WAV I/O, `flac-codec` archiving, and `shine-rs` MP3 encoding.
+- Audio: vendored WASAPI on Windows, Symphonia decoding, Rubato resampling, `hound` WAV I/O, `flac-codec` archiving, and `shine-rs` MP3 encoding.
 - Inference: ONNX Runtime through `ort`; no Python runtime.
 - Storage: bundled SQLite through `rusqlite`.
 - I18n: an in-app RU/EN switch without an external localization framework.
@@ -112,4 +111,4 @@ Release packages do not ship Chromium, Node.js, or Python. Models are the only r
 - one active queued transcription keeps memory use and CPU contention predictable
 - live recognition caps model inference threads
 - downloaded model generations are accepted only when every pinned artifact and the ready marker validate
-- the app targets Windows x64 and macOS Apple Silicon; the fallback capture module on other operating systems returns an unsupported-platform error
+- the app targets Windows x64; the fallback capture module on other operating systems returns an unsupported-platform error

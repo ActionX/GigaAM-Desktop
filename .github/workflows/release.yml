@@ -2,8 +2,7 @@ name: release
 
 # Publishes a GitHub Release with installers every time a v* tag is pushed:
 #   git tag v0.2.0 && git push origin v0.2.0
-# macOS ships signed + notarized (Apple secrets); Windows ships unsigned
-# until SignPath OSS signing is wired (SmartScreen will warn).
+# Windows ships unsigned until SignPath OSS signing is wired (SmartScreen will warn).
 
 on:
   push:
@@ -52,50 +51,3 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload ${{ github.ref_name }} "src-tauri/target/release/gigaam-desktop.exe" --clobber
-
-  publish-macos:
-    # GitHub-hosted Apple Silicon provides Xcode 26 and avoids dependence on
-    # a privately maintained Mac runner.
-    timeout-minutes: 45
-    runs-on: macos-26
-    steps:
-      # Keep the Mac awake for the whole job: if the display sleeps,
-      # keychains lock and codesign hangs forever on an approval prompt.
-      - name: Prevent sleep during the job (macOS)
-        run: (caffeinate -dimsu -t 2700 &)
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24.11.1
-          cache: npm
-      - uses: dtolnay/rust-toolchain@1.99.0
-      - run: npm ci
-      - run: npm run check
-      - run: npm test
-      - name: Load bilingual release notes
-        id: release-notes
-        shell: bash
-        run: |
-          delimiter="NOTES_$(uuidgen | tr -d '-')"
-          printf 'body<<%s\n' "$delimiter" >> "$GITHUB_OUTPUT"
-          cat "docs/releases/${{ github.ref_name }}.md" >> "$GITHUB_OUTPUT"
-          printf '\n%s\n' "$delimiter" >> "$GITHUB_OUTPUT"
-      # Unit tests already run on the Windows job. The macOS test harness
-      # cannot start here: its Swift-linked binary fails dyld lookup for
-      # libswift_Concurrency (screencapturekit), unrelated to our code.
-      - uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        with:
-          tagName: ${{ github.ref_name }}
-          releaseName: ${{ github.ref_name }}
-          releaseDraft: false
-          prerelease: false
-          includeUpdaterJson: false
-          releaseBody: ${{ steps.release-notes.outputs.body }}

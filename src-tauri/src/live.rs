@@ -1245,135 +1245,7 @@ pub mod platform {
     }
 }
 
-#[cfg(target_os = "macos")]
-pub mod platform {
-    use super::*;
-    use screencapturekit::prelude::*;
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::{Arc, Mutex};
-
-    pub fn microphones() -> Result<Vec<String>> {
-        Ok(Vec::new())
-    }
-
-    struct Handler {
-        capture: Arc<Mutex<LiveCapture>>,
-        stopped: Arc<AtomicBool>,
-    }
-    impl SCStreamOutputTrait for Handler {
-        fn did_output_sample_buffer(
-            &self,
-            sample: CMSampleBuffer,
-            output_type: SCStreamOutputType,
-        ) {
-            if self.stopped.load(Ordering::Acquire) {
-                return;
-            }
-            let time = sample.output_presentation_timestamp();
-            let timestamp_100ns = if time.timescale > 0 {
-                (time.value.max(0) as u128 * 10_000_000 / time.timescale as u128) as u64
-            } else {
-                0
-            };
-            if let Ok(list) = sample.audio_buffer_list() {
-                let mut capture = self.capture.lock().unwrap();
-                if self.stopped.load(Ordering::Acquire) {
-                    return;
-                }
-                for buffer in &list {
-                    let samples = buffer
-                        .data()
-                        .chunks_exact(4)
-                        .map(|chunk| f32::from_le_bytes(chunk.try_into().unwrap_or([0; 4])));
-                    match output_type {
-                        SCStreamOutputType::Audio => {
-                            let samples: Vec<_> = samples.collect();
-                            capture.append_timed(false, timestamp_100ns, samples)
-                        }
-                        SCStreamOutputType::Microphone => {
-                            let samples: Vec<_> = samples.collect();
-                            capture.append_timed(true, timestamp_100ns, samples)
-                        }
-                        _ => {}
-                    }
-                }
-            }
-        }
-    }
-
-    pub struct CaptureHandle {
-        stream: Mutex<Option<SCStream>>,
-        stopped: Arc<AtomicBool>,
-    }
-    impl CaptureHandle {
-        pub fn request_stop(&self) {
-            self.stopped.store(true, Ordering::Release);
-        }
-        pub fn stop(&self) {
-            self.request_stop();
-            if let Some(stream) = self.stream.lock().unwrap().take() {
-                let _ = stream.stop_capture();
-            }
-        }
-    }
-
-    pub fn start(capture: Arc<Mutex<LiveCapture>>) -> Result<CaptureHandle> {
-        let content = SCShareableContent::get()?;
-        let display = content
-            .displays()
-            .into_iter()
-            .next()
-            .context("no display available")?;
-        let filter = SCContentFilter::create()
-            .with_display(&display)
-            .with_excluding_windows(&[])
-            .build()?;
-        let source = capture.lock().unwrap().source;
-        let config = SCStreamConfiguration::new()
-            .with_width(2)
-            .with_height(2)
-            .with_captures_audio(matches!(
-                source,
-                LiveSource::System | LiveSource::SystemAndMicrophone
-            ))
-            .with_sample_rate(48_000)
-            .with_channel_count(1)
-            .with_captures_microphone(matches!(
-                source,
-                LiveSource::Microphone | LiveSource::SystemAndMicrophone
-            ))?;
-        let mut stream = SCStream::new(&filter, &config)?;
-        let stopped = Arc::new(AtomicBool::new(false));
-        if matches!(source, LiveSource::System | LiveSource::SystemAndMicrophone) {
-            stream.add_output_handler(
-                Handler {
-                    capture: capture.clone(),
-                    stopped: stopped.clone(),
-                },
-                SCStreamOutputType::Audio,
-            )?;
-        }
-        if matches!(
-            source,
-            LiveSource::Microphone | LiveSource::SystemAndMicrophone
-        ) {
-            stream.add_output_handler(
-                Handler {
-                    capture,
-                    stopped: stopped.clone(),
-                },
-                SCStreamOutputType::Microphone,
-            )?;
-        }
-        stream.start_capture()?;
-        Ok(CaptureHandle {
-            stream: Mutex::new(Some(stream)),
-            stopped,
-        })
-    }
-}
-
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+#[cfg(not(target_os = "windows"))]
 pub mod platform {
     use super::*;
     use std::sync::{Arc, Mutex};
@@ -1387,6 +1259,35 @@ pub mod platform {
     }
     pub fn microphones() -> Result<Vec<String>> {
         Ok(Vec::new())
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn start_returns_unsupported_error_on_non_windows() {
+            let capture = Arc::new(Mutex::new(LiveCapture::new(
+                "non-windows-test".into(),
+                0,
+                LiveSource::Microphone,
+                None,
+                false,
+                ArchiveFormat::Wav,
+                1.0,
+                std::env::temp_dir(),
+                None,
+            )));
+            let err = match start(capture) {
+                Ok(_) => panic!("expected unsupported error"),
+                Err(err) => err,
+            };
+            assert!(
+                err.to_string().contains("live capture is unsupported"),
+                "unexpected error: {err}"
+            );
+            assert!(microphones().unwrap().is_empty());
+        }
     }
 }
 

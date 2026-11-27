@@ -29,7 +29,6 @@ A failed or cancelled attempt removes partial files and does not replace a valid
 ## Locations
 
 - Windows: `%APPDATA%\ru.gigaam.desktop\models`
-- macOS: `~/Library/Application Support/ru.gigaam.desktop/models`
 
 ## Offline use
 
@@ -46,13 +45,6 @@ Windows PowerShell:
 ```powershell
 $models = Join-Path $env:APPDATA 'ru.gigaam.desktop\models'
 Get-ChildItem $models -File | Get-FileHash -Algorithm SHA256
-```
-
-macOS:
-
-```bash
-cd "$HOME/Library/Application Support/ru.gigaam.desktop/models"
-shasum -a 256 v3_e2e_ctc.int8.onnx v3_e2e_ctc_vocab.txt silero_vad.onnx
 ```
 
 Compare the complete output to the table, not to the abbreviated hashes sometimes used in release notes.

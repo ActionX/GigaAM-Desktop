@@ -39,7 +39,7 @@ anyhow = "1.0"
 base64 = "0.22"
 rand = "0.9"
 url = "2"
-keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service"] }
+keyring = { version = "3", features = ["windows-native"] }
 axum = { version = "0.8", features = ["multipart", "ws"] }
 futures-util = "0.3"
 tokio = { version = "1", features = ["fs", "io-util", "net", "signal", "sync"] }
@@ -69,6 +69,3 @@ webm-iterable = "0.7.1"
 
 [target."cfg(windows)".dependencies]
 wasapi = { path = "../vendor/wasapi" }
-
-[target.'cfg(target_os = "macos")'.dependencies]
-screencapturekit = { version = "11.0.0", features = ["macos_15_0"] }
