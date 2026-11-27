@@ -495,7 +495,7 @@ async fn installed_diarization_model(app: tauri::AppHandle) -> Result<Option<Str
 #[tauri::command]
 async fn download_diarization_model(app: tauri::AppHandle) -> Result<String, String> {
     let directory = app.path().app_data_dir().map_err(|_| "App data unavailable")?.join("diarization");
-    tauri::async_runtime::spawn_blocking(move || diarization::download_speaker_model(&directory).map(|path| path.to_string_lossy().into_owned()).map_err(|error| error.to_string()))
+    tauri::async_runtime::spawn_blocking(move || diarization::download_speaker_model(&directory).map(|path| path.to_string_lossy().into_owned()).map_err(|error| format!("{error:#}")))
         .await.map_err(|_| "Model download failed".to_owned())?
 }
 

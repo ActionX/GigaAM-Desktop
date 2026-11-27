@@ -17,7 +17,11 @@ pub fn download_speaker_model(directory: &Path) -> Result<std::path::PathBuf> {
     if verify_speaker_model(&path).is_ok() { return Ok(path); }
     let partial = directory.join("wespeaker-resnet34.download");
     let result = (|| -> Result<()> {
-        let client = reqwest::blocking::Client::builder().connect_timeout(std::time::Duration::from_secs(15)).timeout(std::time::Duration::from_secs(600)).build()?;
+        let client = reqwest::blocking::Client::builder()
+            .user_agent("GigaAM-Desktop/0.1")
+            .connect_timeout(std::time::Duration::from_secs(15))
+            .timeout(std::time::Duration::from_secs(600))
+            .build()?;
         let mut response = client.get(SPEAKER_MODEL_URL).send()?.error_for_status()?;
         let mut file = std::fs::File::create(&partial)?;
         let mut buffer = [0; 65536];
