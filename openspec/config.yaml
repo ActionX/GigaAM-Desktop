@@ -1,24 +1,14 @@
 schema: spec-driven
 
-context: |
-  Language: ru
-  All artifacts must be written in ru.
-  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
-  Проект использует OmniRoute для работы с моделями. 
-  Оптимизируй контекст: не перечитывай весь репозиторий без необходимости.
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
 
-operations:
-  apply:
-    guidance:
-      - "ЗАПРЕЩЕНО завершать сессию или рапортовать об успехе, если в списке tasks.md остались невыполненные чек-боксы [ ]."
-      - "Если лимит токенов ответа модели исчерпан, но задача не завершена, агент обязан автоматически продолжить выполнение с того же места, не дожидаясь явного пинка пользователя."
-      - "После выполнения каждой микро-задачи обязательно запускай локальные тесты/линтер для верификации кода."
-
-rules:
-  tasks:
-    - "Каждая подзадача в tasks.md должна быть атомарной и проверяемой."
-    - "В конце выполнения группы задач агент обязан предоставить финальный статус по каждому пункту."
-    
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.
 # Example:
