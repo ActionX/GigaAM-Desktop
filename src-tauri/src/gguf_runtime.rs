@@ -9,7 +9,7 @@ pub fn managed_model(root:&Path)->Option<String>{
     if path.metadata().ok()?.len()!=2497280256{return None;}
     let mut file=std::fs::File::open(&path).ok()?;let mut hash=Sha256::new();let mut buffer=[0u8;65536];
     loop{let n=file.read(&mut buffer).ok()?;if n==0{break;}hash.update(&buffer[..n]);}
-    if format!("{:x}",hash.finalize())!="7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"{return None;}
+    if crate::hex_lower(&hash.finalize())!="7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"{return None;}
     Some(path.to_string_lossy().into_owned())
 }
 pub fn download_model(root:&Path,progress:impl Fn(u64,u64))->Result<String,String>{
@@ -26,7 +26,7 @@ pub fn download_model(root:&Path,progress:impl Fn(u64,u64))->Result<String,Strin
         loop{let n=response.read(&mut buffer).map_err(|_|"Загрузка весов прервана")?;if n==0{break;}size+=n as u64;if size>2497280256{return Err("Превышен ожидаемый размер весов".into());}hash.update(&buffer[..n]);file.write_all(&buffer[..n]).map_err(|_|"Ошибка записи весов")?;if last.elapsed().as_millis()>=200{progress(size,2497280256);last=std::time::Instant::now();}}
         progress(size,2497280256);
         file.sync_all().map_err(|_|"Ошибка сохранения весов")?;drop(file);
-        verify_artifact(size,&format!("{:x}",hash.finalize()),2497280256,"7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5")?;
+        verify_artifact(size,&crate::hex_lower(&hash.finalize()),2497280256,"7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5")?;
         std::fs::hard_link(&staged,&target).map_err(|_|"Не удалось установить веса без перезаписи")?;Ok(target.to_string_lossy().into_owned())
     })();let _=std::fs::remove_file(staged);result
 }
@@ -42,7 +42,7 @@ pub fn install(root:&Path)->Result<(),String>{
     let mut file=std::fs::File::create(&archive).map_err(|_|"Не удалось создать архив")?;let mut hash=Sha256::new();let mut total=0;let mut buffer=[0u8;65536];
     loop{let n=response.read(&mut buffer).map_err(|_|"Загрузка runtime прервана")?;if n==0{break;}total+=n;if total>30*1024*1024{return Err("Превышен размер runtime".into());}hash.update(&buffer[..n]);file.write_all(&buffer[..n]).map_err(|_|"Ошибка записи runtime")?;}
     file.sync_all().map_err(|_|"Ошибка сохранения runtime")?;drop(file);
-    verify_artifact(total as u64,&format!("{:x}",hash.finalize()),24729789,"179599ab3243100ba919a929ea673a11ec0ccdc898d22f21f0a205bf56dcdf68")?;
+    verify_artifact(total as u64,&crate::hex_lower(&hash.finalize()),24729789,"179599ab3243100ba919a929ea673a11ec0ccdc898d22f21f0a205bf56dcdf68")?;
     let script=directory.join("extract.ps1");
     std::fs::write(&script,"param([string]$Archive,[string]$Destination)\nExpand-Archive -LiteralPath $Archive -DestinationPath $Destination -Force -ErrorAction Stop\n").map_err(|_|"Не удалось подготовить распаковку")?;
     let status=std::process::Command::new("powershell.exe").args(["-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File"]).arg(&script).arg(&archive).arg(&directory).status().map_err(|_|"Не удалось распаковать runtime")?;

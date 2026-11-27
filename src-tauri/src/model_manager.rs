@@ -171,7 +171,7 @@ fn download_artifacts(
                 status.lock().unwrap().downloaded_bytes += read as u64;
             }
             file.sync_all()?;
-            let hash = format!("{:x}", hasher.finalize());
+            let hash = crate::hex_lower(&hasher.finalize());
             if size != artifact.bytes || hash != artifact.sha256 {
                 let _ = fs::remove_file(&partial);
                 bail!("downloaded model failed integrity verification");
@@ -235,7 +235,7 @@ fn verify(path: &Path, artifact: &Artifact<'_>) -> Result<()> {
         }
         hasher.update(&buffer[..read]);
     }
-    if format!("{:x}", hasher.finalize()) != artifact.sha256 {
+    if crate::hex_lower(&hasher.finalize()) != artifact.sha256 {
         bail!("hash mismatch");
     }
     Ok(())
@@ -260,7 +260,7 @@ mod tests {
     }
 
     fn sha256(bytes: &[u8]) -> String {
-        format!("{:x}", Sha256::digest(bytes))
+        crate::hex_lower(&Sha256::digest(bytes))
     }
 
     fn serve_once(body: &'static [u8]) -> (String, thread::JoinHandle<()>) {
@@ -282,8 +282,7 @@ mod tests {
             .unwrap();
             stream.write_all(body).unwrap();
             let _ = stream.flush();
-            let _ = stream.shutdown(std::net::Shutdown::Write);
-            let _ = stream.set_read_timeout(Some(std::time::Duration::from_millis(500)));
+            let _ = stream.set_read_timeout(Some(std::time::Duration::from_millis(200)));
             let mut eof = [0_u8; 64];
             while matches!(stream.read(&mut eof), Ok(n) if n > 0) {}
         });

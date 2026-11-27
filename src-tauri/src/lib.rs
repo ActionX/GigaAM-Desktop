@@ -14,6 +14,27 @@ pub mod streaming;
 pub mod summarization;
 pub mod gguf_runtime;
 
+pub(crate) fn hex_lower(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        let _ = write!(&mut out, "{byte:02x}");
+    }
+    out
+}
+
+pub(crate) fn ort_environment() -> anyhow::Result<&'static ort::environment::Environment> {
+    static ENV: std::sync::OnceLock<ort::environment::Environment> = std::sync::OnceLock::new();
+    if let Some(env) = ENV.get() {
+        return Ok(env);
+    }
+    let env = ort::init()
+        .build()
+        .map_err(|error| anyhow::anyhow!("failed to initialize ONNX Runtime environment: {error:?}"))?;
+    let _ = ENV.set(env);
+    Ok(ENV.get().expect("ONNX Runtime environment initialized"))
+}
+
 use std::{
     panic::{AssertUnwindSafe, catch_unwind},
     path::{Path, PathBuf},
@@ -290,7 +311,7 @@ async fn google_drive_restore(file_id:String, app:tauri::AppHandle, state:tauri:
             let expected=track["sha256"].as_str().ok_or("Legacy backup has no integrity hash; cannot safely restore")?;
             let mut file=std::fs::File::open(&path).map_err(|_|"Downloaded audio unavailable")?;let mut hash=Sha256::new();let mut buffer=[0u8;65536];let mut size=0u64;
             loop{let n=file.read(&mut buffer).map_err(|_|"Restore checksum failed")?;if n==0{break;}size+=n as u64;hash.update(&buffer[..n]);}
-             let integrity_ok=track["bytes"].as_u64()==Some(size)&&format!("{:x}",hash.finalize())==expected;
+             let integrity_ok=track["bytes"].as_u64()==Some(size)&&crate::hex_lower(&hash.finalize())==expected;
              let _=app.emit("drive-download-progress",serde_json::json!({"snapshot":file_id,"track":index,"tracks":audio.len(),"downloaded":size,"total":size,"phase":"verifying"}));
              if !integrity_ok{return Err("Restored audio integrity mismatch".into());}
              let _=app.emit("drive-download-progress",serde_json::json!({"snapshot":file_id,"track":index,"tracks":audio.len(),"downloaded":size,"total":size,"phase":"verified"}));

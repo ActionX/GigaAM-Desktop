@@ -1,7 +1,7 @@
 //! Desktop public-client OAuth. Credentials never cross the IPC boundary.
 use std::{io::{Read, Write}, net::TcpListener, time::{Duration, Instant}};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use rand::RngCore;
+use rand::Rng;
 use sha2::{Digest, Sha256};
 use serde::Deserialize;
 
@@ -441,8 +441,10 @@ pub fn disconnect() -> Result<(),String> {
     }
     fn finish_http_socket(mut socket: std::net::TcpStream) {
         let _ = std::io::Write::flush(&mut socket);
-        let _ = socket.shutdown(std::net::Shutdown::Write);
-        let _ = socket.set_read_timeout(Some(std::time::Duration::from_millis(500)));
+        // Wait for the client to finish reading the Content-Length response and close its side
+        // without calling shutdown(Shutdown::Write) first, which can trigger WSAECONNRESET (10054)
+        // in hyper/tokio on Windows loopback while SendRequest is completing.
+        let _ = socket.set_read_timeout(Some(std::time::Duration::from_millis(200)));
         let mut eof = [0u8; 64];
         while matches!(std::io::Read::read(&mut socket, &mut eof), Ok(n) if n > 0) {}
     }

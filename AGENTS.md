@@ -13,7 +13,7 @@
 **GigaAM Desktop** (`v0.2.2`, идентификатор `ru.gigaam.desktop`) — десктопное приложение для локальной транскрибации русской речи (импорт аудио/видео и live-запись микрофона и системного звука). Распознавание выполняется на устройстве через GigaAM v3 (int8 ONNX), Silero VAD и ONNX Runtime без Python и Electron.
 
 - **Фронтенд:** SvelteKit (`@sveltejs/adapter-static`), Svelte 5 (строго в режиме **runes** — принудительно включён в `vite.config.ts` для всего кода вне `node_modules`), TypeScript (`strict: true`), Vite 8.
-- **Десктоп-оболочка и бэкенд:** Tauri 2 + Rust (`edition = "2024"`, версия тулчейна закреплена в `rust-toolchain.toml` как `1.99.0`, `rust-version = "1.90"` в `src-tauri/Cargo.toml`).
+- **Десктоп-оболочка и бэкенд:** Tauri 2 + Rust (`edition = "2024"`, версия тулчейна закреплена в `rust-toolchain.toml` как `1.100.0`, `rust-version = "1.95"` в `src-tauri/Cargo.toml`).
 - **Хранилище:** встроенный SQLite (`rusqlite`, файл `gigaam.sqlite3` в каталоге данных приложения).
 - **Секреты:** системное хранилище учётных данных через `keyring` (не хранить ключи в репозитории или browser storage).
 - **Поддерживаемая платформа:**
@@ -54,7 +54,7 @@
 
 ## Команды разработки, проверки и сборки
 
-Требуемые версии окружения (как в CI `.github/workflows/build.yml`): Node.js `24.11.1` (npm 11) и Rust `1.99.0` (`rust-toolchain.toml`).
+Требуемые версии окружения (как в CI `.github/workflows/build.yml`): Node.js `26.13.1` (npm 11) и Rust `1.100.0` (`rust-toolchain.toml`).
 
 - **Запуск в режиме разработки:**
   - `npm run tauri dev` — десктопное приложение (Vite HMR + сборка Rust).
@@ -62,7 +62,7 @@
 - **Проверки и тесты (выполняются в CI на Windows):**
   - `npm run check` — проверка типов Svelte/TypeScript (`svelte-kit sync && svelte-check`).
   - `npm test` — unit-тесты фронтенда (`vitest run`, файлы `src/**/*.test.ts`).
-  - `npm run test:web` — E2E-тесты Playwright (`tests/web/`, требуют установленный Chromium: `npx playwright install chromium`).
+  - `npm run test:web` — E2E-тесты Playwright (`tests/web/`, требуют установленный Chromium: `npx playwright install chromium`; запускать **вне песочницы**).
   - `npm run build` — production-сборка статического фронтенда.
   - `cargo test --locked --manifest-path src-tauri/Cargo.toml --lib` — библиотечные тесты Rust (не требуют скачанных моделей).
   - `cargo test --locked --manifest-path src-tauri/Cargo.toml --test signal_fixtures` — тесты на сигнальных фикстурах.

@@ -16,7 +16,7 @@ use anyhow::{Context, Result, bail};
 use half::bf16;
 use ndarray::{Array2, Array3, Axis, Ix2};
 use ort::{session::Session, value::Tensor};
-use rubato::{FftFixedIn, Resampler};
+use rubato::{Fft, FixedSync, Resampler};
 use rustfft::{FftPlanner, num_complex::Complex};
 use sha2::{Digest, Sha256};
 use symphonia::core::{
@@ -71,15 +71,16 @@ pub fn spike_main() -> Result<()> {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("models/silero_vad.onnx"));
 
-    let mut system = System::new();
+    let mut system = System::new()?;
     let baseline_rss = process_rss(&mut system)?;
     verify_silero(&vad_path)?;
     let (audio, source_duration) = load_wav(&audio_path)?;
     let audio_duration = Duration::from_secs_f64(audio.len() as f64 / SAMPLE_RATE as f64);
 
     let load_started = Instant::now();
-    let mut asr = Session::builder()?.commit_from_file(&model_path)?;
-    let mut vad = Session::builder()?.commit_from_file(&vad_path)?;
+    let env = crate::ort_environment()?;
+    let mut asr = Session::builder(env)?.commit_from_file(&model_path)?;
+    let mut vad = Session::builder(env)?.commit_from_file(&vad_path)?;
     let model_load_time = load_started.elapsed();
     let loaded_rss = process_rss(&mut system)?;
 
@@ -168,7 +169,7 @@ pub fn spike_main() -> Result<()> {
 
 fn verify_silero(path: &Path) -> Result<()> {
     let bytes = fs::read(path).with_context(|| format!("failed to read {}", path.display()))?;
-    let hash = format!("{:x}", Sha256::digest(&bytes));
+    let hash = crate::hex_lower(&Sha256::digest(&bytes));
     if bytes.len() as u64 != SILERO_SIZE || hash != SILERO_SHA256 {
         bail!("Silero VAD artifact does not match the pinned official model");
     }
@@ -540,6 +541,35 @@ fn resample(audio: Vec<f32>, source_rate: usize) -> Result<Vec<f32>> {
     resample_to(audio, source_rate, SAMPLE_RATE)
 }
 
+pub(crate) fn resample_mono_block(
+    resampler: &mut Fft<f32>,
+    input: &[f32],
+    partial_len: Option<usize>,
+) -> Result<Vec<f32>> {
+    use rubato::audioadapter_buffers::{direct::InterleavedSlice, owned::InterleavedOwned};
+    let needed_in = resampler.input_frames_next();
+    let mut padded;
+    let slice = if input.len() < needed_in {
+        padded = Vec::with_capacity(needed_in);
+        padded.extend_from_slice(input);
+        padded.resize(needed_in, 0.0);
+        padded.as_slice()
+    } else {
+        input
+    };
+    let in_buf = InterleavedSlice::new(slice, 1, slice.len())?;
+    let mut out_buf = InterleavedOwned::new(0.0_f32, 1, resampler.output_frames_next());
+    let indexing = rubato::Indexing {
+        partial_len,
+        ..Default::default()
+    };
+    let (_in_frames, out_frames) =
+        resampler.process_into_buffer(&in_buf, &mut out_buf, Some(&indexing))?;
+    let mut data = out_buf.take_data();
+    data.truncate(out_frames);
+    Ok(data)
+}
+
 pub(crate) fn resample_to(
     audio: Vec<f32>,
     source_rate: usize,
@@ -548,7 +578,7 @@ pub(crate) fn resample_to(
     if source_rate == target_rate {
         return Ok(audio);
     }
-    let mut resampler = FftFixedIn::<f32>::new(source_rate, target_rate, 1024, 2, 1)?;
+    let mut resampler = Fft::<f32>::new(source_rate, target_rate, 1024, 1, FixedSync::Input)?;
     let chunk_size = resampler.input_frames_next();
     let delay = resampler.output_delay();
     let target_len =
@@ -556,16 +586,17 @@ pub(crate) fn resample_to(
     let mut output = Vec::with_capacity(target_len);
     let mut chunks = audio.chunks_exact(chunk_size);
     for chunk in &mut chunks {
-        output.extend(resampler.process(&[chunk], None)?.remove(0));
+        output.extend(resample_mono_block(&mut resampler, chunk, None)?);
     }
     if !chunks.remainder().is_empty() {
-        output.extend(
-            resampler
-                .process_partial(Some(&[chunks.remainder()]), None)?
-                .remove(0),
-        );
+        let remainder = chunks.remainder();
+        output.extend(resample_mono_block(
+            &mut resampler,
+            remainder,
+            Some(remainder.len()),
+        )?);
     }
-    output.extend(resampler.process_partial::<&[f32]>(None, None)?.remove(0));
+    output.extend(resample_mono_block(&mut resampler, &[], Some(0))?);
     Ok(output.into_iter().skip(delay).take(target_len).collect())
 }
 
@@ -926,7 +957,7 @@ const LIVE_SCAN_MIN_FRESH_48K: usize = 480;
 /// stream origin.
 pub struct LiveScanner {
     input_rate: usize,
-    resampler: FftFixedIn<f32>,
+    resampler: Fft<f32>,
     pending_in: Vec<f32>,
     skip_delay: usize,
     samples_16k: Vec<f32>,
@@ -954,7 +985,7 @@ impl LiveScanner {
         if input_rate == 0 {
             bail!("input sample rate must be positive");
         }
-        let resampler = FftFixedIn::<f32>::new(input_rate, SAMPLE_RATE, 1024, 2, 1)?;
+        let resampler = Fft::<f32>::new(input_rate, SAMPLE_RATE, 1024, 1, FixedSync::Input)?;
         let skip_delay = resampler.output_delay();
         Ok(Self {
             input_rate,
@@ -1048,16 +1079,10 @@ impl LiveScanner {
     pub fn finish(&mut self) -> Result<()> {
         if !self.pending_in.is_empty() {
             let tail = std::mem::take(&mut self.pending_in);
-            let output = self
-                .resampler
-                .process_partial(Some(&[tail.as_slice()]), None)?
-                .remove(0);
+            let output = resample_mono_block(&mut self.resampler, &tail, Some(tail.len()))?;
             self.append_output(output);
         }
-        let output = self
-            .resampler
-            .process_partial::<&[f32]>(None, None)?
-            .remove(0);
+        let output = resample_mono_block(&mut self.resampler, &[], Some(0))?;
         self.append_output(output);
         Ok(())
     }
@@ -1193,10 +1218,7 @@ impl LiveScanner {
         self.pending_in.extend_from_slice(fresh);
         let chunk = self.resampler.input_frames_next();
         while self.pending_in.len() >= chunk {
-            let output = self
-                .resampler
-                .process(&[&self.pending_in[..chunk]], None)?
-                .remove(0);
+            let output = resample_mono_block(&mut self.resampler, &self.pending_in[..chunk], None)?;
             self.pending_in.drain(..chunk);
             self.append_output(output);
         }
@@ -1425,8 +1447,9 @@ impl NativeFileProcessor {
         verify_silero(&vad_path)?;
         let vocab = load_vocab(&model_dir.join("v3_e2e_ctc_vocab.txt"))?;
         validate_vocab(&vocab)?;
-        let mut asr_builder = Session::builder()?;
-        let mut vad_builder = Session::builder()?;
+        let env = crate::ort_environment()?;
+        let mut asr_builder = Session::builder(env)?;
+        let mut vad_builder = Session::builder(env)?;
         if let Some(threads) = intra_threads {
             asr_builder = asr_builder
                 .with_intra_threads(threads)

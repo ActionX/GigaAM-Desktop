@@ -57,8 +57,8 @@
 
 Требования:
 
-- Node.js **24.11.1** и npm 11 — версии из CI
-- Rust **1.99.0**, зафиксированный в `rust-toolchain.toml`
+- Node.js **26.13.1** и npm 11 — версии из CI
+- Rust **1.100.0**, зафиксированный в `rust-toolchain.toml`
 - [системные зависимости Tauri 2](https://v2.tauri.app/start/prerequisites/)
 - Windows: Visual Studio Build Tools с C++ workload и WebView2
 - macOS: macOS 15+, Apple Silicon и Xcode 26+ для текущей зависимости ScreenCaptureKit

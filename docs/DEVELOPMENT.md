@@ -14,8 +14,8 @@ The generic non-Windows capture module intentionally returns an unsupported-plat
 ## Prerequisites
 
 - Git
-- Node.js 24.11.1 and npm 11 (matching CI; dependencies are locked by `package-lock.json`)
-- Rust 1.99.0 with the target from `rust-toolchain.toml`
+- Node.js 26.13.1 and npm 11 (matching CI; dependencies are locked by `package-lock.json`)
+- Rust 1.100.0 with the target from `rust-toolchain.toml`
 - [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/)
 
 Windows additionally needs Visual Studio Build Tools with the Desktop development with C++ workload and WebView2.

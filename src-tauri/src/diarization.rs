@@ -51,7 +51,7 @@ pub fn verify_speaker_model(path: &Path) -> Result<()> {
     let mut hasher = Sha256::new();
     let mut buffer = [0; 65536];
     loop { let n = file.read(&mut buffer)?; if n == 0 { break; } hasher.update(&buffer[..n]); }
-    anyhow::ensure!(format!("{:x}", hasher.finalize()) == SPEAKER_MODEL_SHA256, "speaker model checksum mismatch");
+    anyhow::ensure!(crate::hex_lower(&hasher.finalize()) == SPEAKER_MODEL_SHA256, "speaker model checksum mismatch");
     Ok(())
 }
 
@@ -60,7 +60,7 @@ pub struct SpeakerEncoder { session: Session }
 
 impl SpeakerEncoder {
     pub fn load(path: &Path) -> Result<Self> {
-        let mut builder = Session::builder()?.with_intra_threads(1).map_err(|error| anyhow::anyhow!("speaker session setup failed: {error:?}"))?;
+        let mut builder = Session::builder(crate::ort_environment()?)?.with_intra_threads(1).map_err(|error| anyhow::anyhow!("speaker session setup failed: {error:?}"))?;
         Ok(Self { session: builder.commit_from_file(path)? })
     }
 

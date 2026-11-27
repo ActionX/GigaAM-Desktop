@@ -81,7 +81,7 @@ impl Outbox {
     pub fn resume_after_auth(&self)->rusqlite::Result<()> {self.db.execute("UPDATE drive_jobs SET state='pending',next_ms=0 WHERE state='auth_required'",[])?;Ok(())}
     pub fn recover_interrupted(&self)->rusqlite::Result<()> {self.db.execute("UPDATE drive_jobs SET state='pending',next_ms=0 WHERE state='uploading'",[])?;Ok(())}
     pub fn status(&self)->rusqlite::Result<QueueStatus>{
-        let count=|state:&str|self.db.query_row("SELECT count(*) FROM drive_jobs WHERE state=?1",[state],|row|row.get(0));
+        let count=|state:&str|->rusqlite::Result<u64>{self.db.query_row("SELECT count(*) FROM drive_jobs WHERE state=?1",[state],|row|row.get::<_,i64>(0)).map(|v|v.max(0) as u64)};
         Ok(QueueStatus{pending:count("pending")?,uploading:count("uploading")?,synced:count("synced")?,auth_required:count("auth_required")?})
     }
 }
@@ -168,7 +168,7 @@ pub fn enqueue_recording(root:&std::path::Path,id:&str,mut manifest:serde_json::
         file.sync_all().map_err(|_|"Snapshot flush failed")?;
         let mut hash=Sha256::new();let mut bytes=0u64;let mut buffer=[0u8;65536];
         loop{let n=file.read(&mut buffer).map_err(|_|"Snapshot checksum failed")?;if n==0{break;}bytes+=n as u64;hash.update(&buffer[..n]);}
-        metadata.push(serde_json::json!({"original_filename":source.file_name().and_then(|s|s.to_str()),"bytes":bytes,"sha256":format!("{:x}",hash.finalize())}));audio.push(path);
+        metadata.push(serde_json::json!({"original_filename":source.file_name().and_then(|s|s.to_str()),"bytes":bytes,"sha256":crate::hex_lower(&hash.finalize())}));audio.push(path);
     }
     if audio.is_empty(){return Err("Original audio missing; no snapshot queued".into());}
     manifest["audio"]=metadata.into();
@@ -184,7 +184,7 @@ pub fn enqueue_recording(root:&std::path::Path,id:&str,mut manifest:serde_json::
         let device=device_id(root)?;
         let canonical=|id:&str|{
             if id.starts_with("drive-folder-")&&id.len()==77&&id[13..].bytes().all(|c|c.is_ascii_hexdigit()){id.to_owned()}
-            else{format!("drive-folder-{:x}",Sha256::digest(format!("{device}:{id}").as_bytes()))}
+            else{format!("drive-folder-{}",crate::hex_lower(&Sha256::digest(format!("{device}:{id}").as_bytes())))}
         };
         let folders:std::collections::HashMap<String,String>=nodes.iter().filter(|node|node["kind"]=="folder").filter_map(|node|node["id"].as_str().map(|id|(id.to_owned(),canonical(id)))).collect();
         manifest_folder_mappings(root,&folders)?;
@@ -257,7 +257,7 @@ pub fn resume(root:&std::path::Path)->Result<(),String>{
 
 pub fn enqueue_immutable(root:&std::path::Path, folder:&str,key:&str,name:&str,source:&std::path::Path)->Result<(),String>{
     use sha2::{Digest,Sha256};
-    let identity=format!("{:x}",Sha256::digest(key.as_bytes()));
+    let identity=crate::hex_lower(&Sha256::digest(key.as_bytes()));
     let directory=root.join("drive-payloads");std::fs::create_dir_all(&directory).map_err(|_|"Could not create durable payload directory")?;
     let path=directory.join(&identity);
     if !path.exists(){

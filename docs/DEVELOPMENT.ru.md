@@ -15,8 +15,8 @@
 ## Зависимости
 
 - Git
-- Node.js 24.11.1 и npm 11 — как в CI; зависимости зафиксированы `package-lock.json`
-- Rust 1.99.0 и target из `rust-toolchain.toml`
+- Node.js 26.13.1 и npm 11 — как в CI; зависимости зафиксированы `package-lock.json`
+- Rust 1.100.0 и target из `rust-toolchain.toml`
 - [системные зависимости Tauri 2](https://v2.tauri.app/start/prerequisites/)
 
 Windows дополнительно требует Visual Studio Build Tools с workload Desktop development with C++ и WebView2. Для macOS нужны macOS 15+, Apple Silicon и Xcode/Metal SDK, которые требуются деревом `screencapturekit`; release CI сейчас использует Xcode 26+.

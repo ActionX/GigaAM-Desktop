@@ -12,7 +12,7 @@
 use std::{convert::TryInto, fs, path::Path};
 
 use anyhow::{Context, Result, bail};
-use rubato::{FftFixedIn, Resampler};
+use rubato::{Fft, FixedSync, Resampler};
 use symphonia::core::{
     audio::sample::Sample,
     codecs::audio::{AudioDecoder, AudioDecoderOptions},
@@ -32,7 +32,7 @@ pub(crate) const SOURCE_BLOCK_FRAMES: usize = 16_384;
 /// not model memory, so 180-minute acceptance does not burn inference time.
 #[cfg(test)]
 pub(crate) fn rss_plateau_smoke(minutes: &[u64]) -> Result<Vec<(u64, u64, u64)>> {
-    let mut system = sysinfo::System::new();
+    let mut system = sysinfo::System::new()?;
     let mut rows = Vec::new();
     for &minutes in minutes {
         let source_samples = minutes as usize * 60 * 16_000;
@@ -449,7 +449,7 @@ pub(crate) fn decode_all(path: &Path) -> Result<(Vec<f32>, usize)> {
 /// corresponds to input sample 0.
 pub(crate) struct BlockResampler {
     /// `None` is an exact 1:1 passthrough (no filter delay or colouring).
-    resampler: Option<FftFixedIn<f32>>,
+    resampler: Option<Fft<f32>>,
     pending: Vec<f32>,
     skip_delay: usize,
     chunk: usize,
@@ -476,7 +476,7 @@ impl BlockResampler {
                 emitted_total: 0,
             });
         }
-        let resampler = FftFixedIn::<f32>::new(input_rate, output_rate, 1024, 2, 1)?;
+        let resampler = Fft::<f32>::new(input_rate, output_rate, 1024, 1, FixedSync::Input)?;
         let skip_delay = resampler.output_delay();
         let chunk = resampler.input_frames_next();
         Ok(Self {
@@ -500,9 +500,11 @@ impl BlockResampler {
         self.pending.extend_from_slice(input);
         let mut output = Vec::new();
         while self.pending.len() >= self.chunk {
-            let block = resampler
-                .process(&[&self.pending[..self.chunk]], None)?
-                .remove(0);
+            let block = crate::pipeline::resample_mono_block(
+                resampler,
+                &self.pending[..self.chunk],
+                None,
+            )?;
             self.pending.drain(..self.chunk);
             Self::append(&mut output, block, &mut self.skip_delay);
         }
@@ -520,12 +522,11 @@ impl BlockResampler {
         let mut output = Vec::new();
         if !self.pending.is_empty() {
             let tail = std::mem::take(&mut self.pending);
-            let block = resampler
-                .process_partial(Some(&[tail.as_slice()]), None)?
-                .remove(0);
+            let block =
+                crate::pipeline::resample_mono_block(resampler, &tail, Some(tail.len()))?;
             Self::append(&mut output, block, &mut self.skip_delay);
         }
-        let block = resampler.process_partial::<&[f32]>(None, None)?.remove(0);
+        let block = crate::pipeline::resample_mono_block(resampler, &[], Some(0))?;
         Self::append(&mut output, block, &mut self.skip_delay);
         let target = (self.input_total as f64 * self.output_rate as f64 / self.input_rate as f64)
             .round() as usize;

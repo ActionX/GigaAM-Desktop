@@ -58,7 +58,7 @@ impl Store {
         insert_transcription(&tx,record)?;
         for segment in segments {
             if segment.transcription_id!=record.id || !segment.start_seconds.is_finite() || !segment.end_seconds.is_finite() || segment.start_seconds<0.0 || segment.end_seconds<segment.start_seconds{return Err(rusqlite::Error::InvalidQuery);}
-            tx.execute("INSERT INTO transcript_segments(id,transcription_id,segment_index,start_seconds,end_seconds,text,source_track,speaker_id,state) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)",params![segment.id,segment.transcription_id,segment.index,segment.start_seconds,segment.end_seconds,segment.text,source_track_value(segment.source_track),segment.speaker_id,segment_state_value(segment.state)])?;
+            tx.execute("INSERT INTO transcript_segments(id,transcription_id,segment_index,start_seconds,end_seconds,text,source_track,speaker_id,state) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)",params![segment.id,segment.transcription_id,segment.index as i64,segment.start_seconds,segment.end_seconds,segment.text,source_track_value(segment.source_track),segment.speaker_id,segment_state_value(segment.state)])?;
         }
         tx.execute("INSERT INTO drive_restores(remote_id,local_id) VALUES(?1,?2)",params![remote_id,record.id])?;
         // Three-way folder-name reconciliation: apply a remote rename only
@@ -72,7 +72,7 @@ impl Store {
             let folder_id=|id:&str|{
                 if let Some(local)=manifest["local_folder_mappings"][id].as_str(){return local.to_owned();}
                 if id.starts_with("drive-folder-")&&id.len()==77&&id[13..].bytes().all(|c|c.is_ascii_hexdigit()){return id.to_owned();}
-                use sha2::{Digest,Sha256};format!("drive-folder-{:x}",Sha256::digest(format!("{device}:{id}").as_bytes()))
+                use sha2::{Digest,Sha256};format!("drive-folder-{}",crate::hex_lower(&Sha256::digest(format!("{device}:{id}").as_bytes())))
             };
             let mut imported=std::collections::HashSet::new();
             for folder in nodes.iter().filter(|node|node["kind"]=="folder"){
@@ -255,7 +255,7 @@ impl Store {
             }
         }
         let tx=self.connection.transaction().map_err(|e|e.to_string())?;
-        let count: usize = tx.query_row("SELECT COUNT(*) FROM transcriptions", [], |row| row.get(0)).map_err(|e| e.to_string())?;
+        let count: usize = tx.query_row("SELECT COUNT(*) FROM transcriptions", [], |row| row.get::<_, i64>(0)).map(|v| v.max(0) as usize).map_err(|e| e.to_string())?;
         if nodes.iter().filter(|node| node["kind"] == "recording").count() != count {
             return Err("Recording list changed; refresh before changing organization".into());
         }
@@ -622,7 +622,7 @@ impl Store {
         if segments.is_empty() { return Err(rusqlite::Error::InvalidQuery); }
         let transaction = self.connection.transaction()?;
         for (position, (index, original)) in segments.iter().enumerate() {
-            let changed = transaction.execute("UPDATE transcript_segments SET text=?1 WHERE transcription_id=?2 AND segment_index=?3 AND text=?4", params![if position == 0 { text } else { "" }, id, index, original])?;
+            let changed = transaction.execute("UPDATE transcript_segments SET text=?1 WHERE transcription_id=?2 AND segment_index=?3 AND text=?4", params![if position == 0 { text } else { "" }, id, *index as i64, original])?;
             if changed != 1 { return Ok(false); }
         }
         transaction.commit()?;
@@ -640,7 +640,7 @@ impl Store {
     pub fn set_total_chunks(&mut self, id: &str, total_chunks: usize) -> rusqlite::Result<()> {
         self.connection.execute(
             "UPDATE transcriptions SET total_chunks = ?2 WHERE id = ?1",
-            params![id, total_chunks],
+            params![id, total_chunks as i64],
         )?;
         Ok(())
     }
@@ -661,7 +661,7 @@ fn insert_transcription(
             transcription.kind.to_string(),
             transcription.source_filename,
             transcription.source_path,
-            transcription.source_size_bytes,
+            transcription.source_size_bytes as i64,
             transcription.source_modified_ms,
             transcription.created_ms,
             transcription.started_ms,
@@ -778,7 +778,7 @@ impl Store {
             params![
                 segment.id,
                 segment.transcription_id,
-                segment.index,
+                segment.index as i64,
                 segment.start_seconds,
                 segment.end_seconds,
                 segment.text,
@@ -790,7 +790,7 @@ impl Store {
         transaction.execute(
             "UPDATE transcriptions SET completed_chunks = MAX(completed_chunks, ?2)
              WHERE id = ?1",
-            params![segment.transcription_id, segment.index + 1],
+            params![segment.transcription_id, (segment.index + 1) as i64],
         )?;
         transaction.commit()
     }
@@ -800,7 +800,7 @@ impl Store {
         let text = format!("{} {}", previous.text.trim_end(), next.text.trim_start());
         let changed = self.connection.execute(
             "UPDATE transcript_segments SET text = ?1, end_seconds = ?2 WHERE transcription_id = ?3 AND segment_index = ?4 AND text = ?5 AND end_seconds = ?6",
-            params![text, next.end_seconds, previous.transcription_id, previous.index, previous.text, previous.end_seconds],
+            params![text, next.end_seconds, previous.transcription_id, previous.index as i64, previous.text, previous.end_seconds],
         )?;
         Ok(changed == 1)
     }
@@ -935,7 +935,7 @@ fn map_transcription(row: &rusqlite::Row<'_>) -> rusqlite::Result<Transcription>
         kind: kind.parse().map_err(|_| rusqlite::Error::InvalidQuery)?,
         source_filename: row.get("source_filename")?,
         source_path: row.get("source_path")?,
-        source_size_bytes: row.get("source_size_bytes")?,
+        source_size_bytes: row.get::<_, i64>("source_size_bytes")?.max(0) as u64,
         source_modified_ms: row.get("source_modified_ms")?,
         created_ms: row.get("created_ms")?,
         started_ms: row.get("started_ms")?,
@@ -945,8 +945,8 @@ fn map_transcription(row: &rusqlite::Row<'_>) -> rusqlite::Result<Transcription>
         model_version: row.get("model_version")?,
         error: row.get("error")?,
         audio_path: row.get("audio_path")?,
-        completed_chunks: row.get("completed_chunks")?,
-        total_chunks: row.get("total_chunks")?,
+        completed_chunks: row.get::<_, i64>("completed_chunks")?.max(0) as u64,
+        total_chunks: row.get::<_, Option<i64>>("total_chunks")?.map(|v| v.max(0) as u64),
         queue_visible: row.get("queue_visible")?,
     })
 }
@@ -957,7 +957,7 @@ fn map_segment(row: &rusqlite::Row<'_>) -> rusqlite::Result<TranscriptSegment> {
     Ok(TranscriptSegment {
         id: row.get("id")?,
         transcription_id: row.get("transcription_id")?,
-        index: row.get("segment_index")?,
+        index: row.get::<_, i64>("segment_index")?.max(0) as usize,
         start_seconds: row.get("start_seconds")?,
         end_seconds: row.get("end_seconds")?,
         text: row.get("text")?,

@@ -57,8 +57,8 @@ See [Model download and offline use](docs/MODEL.md) for hashes, sources, retry b
 
 Prerequisites:
 
-- Node.js **24.11.1** and npm 11 (the versions used by CI)
-- Rust **1.99.0** (pinned by `rust-toolchain.toml`)
+- Node.js **26.13.1** and npm 11 (the versions used by CI)
+- Rust **1.100.0** (pinned by `rust-toolchain.toml`)
 - [Tauri 2 system prerequisites](https://v2.tauri.app/start/prerequisites/)
 - Windows: Visual Studio Build Tools with the C++ workload and WebView2
 

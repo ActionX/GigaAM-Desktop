@@ -785,7 +785,7 @@ pub mod platform {
         fs::remove_dir(directory).unwrap();
     }
     use crate::capture_recovery::{CaptureAttempt, SupervisorEvent};
-    use rubato::{FftFixedIn, Resampler};
+    use rubato::{Fft, FixedSync, Resampler};
     use std::{
         collections::VecDeque,
         sync::{
@@ -1045,9 +1045,9 @@ pub mod platform {
                     let reader = client.get_audiocaptureclient()?;
                     let mut bytes = VecDeque::new();
                     // Persistent streaming resampler device-rate -> 48 kHz.
-                    let mut resampler: Option<FftFixedIn<f32>> =
+                    let mut resampler: Option<Fft<f32>> =
                         if dev_rate != 48_000 {
-                            Some(FftFixedIn::<f32>::new(dev_rate, 48_000, 1024, 2, 1)?)
+                            Some(Fft::<f32>::new(dev_rate, 48_000, 1024, 1, FixedSync::Input)?)
                         } else {
                             None
                         };
@@ -1097,11 +1097,11 @@ pub mod platform {
                             pending.extend_from_slice(&mono);
                             let mut out = Vec::new();
                             while pending.len() >= chunk_size {
-                                out.extend(
-                                    resampler
-                                        .process(&[&pending[..chunk_size]], None)?
-                                        .remove(0),
-                                );
+                                out.extend(crate::pipeline::resample_mono_block(
+                                    resampler,
+                                    &pending[..chunk_size],
+                                    None,
+                                )?);
                                 pending.drain(..chunk_size);
                             }
                             if skip > 0 {
@@ -1165,14 +1165,16 @@ pub mod platform {
                     if let Some(resampler) = resampler.as_mut() {
                         if !pending.is_empty() {
                             let tail = std::mem::take(&mut pending);
-                            let mut out = resampler
-                                .process_partial(Some(&[tail.as_slice()]), None)?
-                                .remove(0);
-                            out.extend(
-                                resampler
-                                    .process_partial::<&[f32]>(None, None)?
-                                    .remove(0),
-                            );
+                            let mut out = crate::pipeline::resample_mono_block(
+                                resampler,
+                                &tail,
+                                Some(tail.len()),
+                            )?;
+                            out.extend(crate::pipeline::resample_mono_block(
+                                resampler,
+                                &[],
+                                Some(0),
+                            )?);
                             if skip > 0 {
                                 let drop = skip.min(out.len());
                                 out.drain(..drop);

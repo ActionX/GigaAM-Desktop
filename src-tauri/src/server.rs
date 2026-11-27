@@ -264,7 +264,7 @@ async fn handle_live_socket(mut socket: WebSocket, state: ServerState, session_i
                 if bytes.len() > MAX_REQUEST_BYTES {
                     break;
                 }
-                let checksum = format!("{:x}", Sha256::digest(&bytes));
+                let checksum = crate::hex_lower(&Sha256::digest(&bytes));
                 if checksum != current.checksum {
                     break;
                 }
